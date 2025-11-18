@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stick - Your Minimalist Feed</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons for aesthetic buttons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Define the Inter font family and a clean base style */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb; /* Light background */
+        }
+        /* Custom scrollbar for better aesthetics */
+        .feed-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .feed-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 4px;
+        }
+        .feed-container::-webkit-scrollbar-track {
+            background-color: #f7f9fb;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+        <div class="max-w-xl mx-auto flex justify-between items-center p-4">
+            <h1 class="text-3xl font-extrabold text-blue-600 tracking-tight">Stick.</h1>
+            <div class="flex items-center space-x-3">
+                <span class="text-sm text-gray-700 hidden sm:inline">User: Alice</span>
+                <div class="h-10 w-10 bg-gray-300 rounded-full flex items-center justify-center text-gray-600 font-semibold border-2 border-blue-500 cursor-pointer">
+                    A
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-xl mx-auto p-4 feed-container pb-20">
+
+        <!-- New Post Card -->
+        <div id="new-post-card" class="bg-white p-5 rounded-xl shadow-lg mb-6 border border-gray-100">
+            <h2 class="text-xl font-bold text-gray-800 mb-3">What's on your mind?</h2>
+            <textarea id="post-input" class="w-full h-24 p-3 border-2 border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-150" placeholder="Write your new 'Stick' here... (max 280 chars)"></textarea>
+            <div class="flex justify-between items-center mt-3">
+                <span id="char-count" class="text-sm text-gray-500">0/280</span>
+                <button onclick="postStick()" class="px-6 py-2 bg-blue-600 text-white font-semibold rounded-full shadow-md hover:bg-blue-700 transition duration-150 transform hover:scale-105">
+                    Post Stick
+                </button>
+            </div>
+        </div>
+
+        <!-- Feed Container -->
+        <div id="feed">
+            <!-- Mock Posts will be added here -->
+        </div>
+
+        <!-- Message Box for Alerts -->
+        <div id="message-box" class="fixed bottom-4 right-4 z-20 transition-opacity duration-300 opacity-0 pointer-events-none">
+            <div class="bg-red-600 text-white p-3 rounded-lg shadow-xl font-medium"></div>
+        </div>
+        
+    </main>
+
+    <script>
+        // Data structure for initial mock posts
+        const mockPosts = [
+            {
+                id: 1,
+                user: "Bob_the_Builder",
+                handle: "@BobT",
+                avatar: "B",
+                content: "Just finished coding the main interface for our new project! The minimalist design is looking sharp. Time for some coffee. ☕ #devlife #stick",
+                likes: 42,
+                comments: 5,
+                time: "2h ago"
+            },
+            {
+                id: 2,
+                user: "Creative_Jane",
+                handle: "@JaneC",
+                avatar: "J",
+                content: "Vizag ODI tickets are going to sell out fast! I'm setting multiple alarms. Hope to see Kohli and Rohit play. 🏏 #CricketFever #Vizag",
+                likes: 121,
+                comments: 15,
+                time: "5h ago"
+            },
+            {
+                id: 3,
+                user: "Code_Guru",
+                handle: "@Guru_X",
+                avatar: "G",
+                content: "Remember, the key to great web design isn't adding more features, it's removing the clutter. Simplicity scales. Stick to the basics. 📐",
+                likes: 88,
+                comments: 12,
+                time: "1d ago"
+            }
+        ];
+
+        // Global state for posts
+        let posts = [...mockPosts];
+        const feedElement = document.getElementById('feed');
+        const postInput = document.getElementById('post-input');
+        const charCountElement = document.getElementById('char-count');
+        
+        // --- Utility Functions ---
+
+        function showMessage(message, type = 'error') {
+            const box = document.getElementById('message-box');
+            const content = box.querySelector('div');
+
+            content.textContent = message;
+            box.classList.remove('opacity-0', 'pointer-events-none', 'bg-red-600', 'bg-green-600');
+
+            if (type === 'error') {
+                content.parentElement.classList.add('bg-red-600');
+            } else {
+                content.parentElement.classList.add('bg-green-600');
+            }
+
+            box.classList.add('opacity-100');
+            box.classList.remove('pointer-events-none');
+
+            setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // --- Post Rendering and Interaction ---
+
+        function renderPost(post) {
+            const postElement = document.createElement('div');
+            postElement.id = `post-${post.id}`;
+            postElement.className = 'stick-card bg-white p-5 rounded-xl shadow-md mb-4 border border-gray-100 transition duration-200 hover:shadow-lg';
+            
+            // Interaction buttons (Like/Comment)
+            const likeIcon = `<i data-lucide="heart" class="w-5 h-5 mr-1 text-gray-400"></i>`;
+            const commentIcon = `<i data-lucide="message-square" class="w-5 h-5 mr-1 text-gray-400"></i>`;
+            
+            // HTML content
+            postElement.innerHTML = `
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center">
+                        <div class="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-700 font-bold mr-3 border border-blue-300">
+                            ${post.avatar}
+                        </div>
+                        <div>
+                            <p class="font-bold text-gray-900">${post.user}</p>
+                            <p class="text-sm text-gray-500">${post.handle} • ${post.time}</p>
+                        </div>
+                    </div>
+                    <i data-lucide="more-horizontal" class="w-5 h-5 text-gray-400 cursor-pointer hover:text-gray-700"></i>
+                </div>
+                
+                <p class="text-gray-800 text-lg whitespace-pre-wrap mb-4">${post.content}</p>
+                
+                <div class="flex space-x-6 border-t border-gray-100 pt-3">
+                    <button class="flex items-center text-gray-600 hover:text-red-500 transition duration-150" onclick="handleLike(${post.id})">
+                        ${likeIcon}
+                        <span id="like-count-${post.id}">${post.likes}</span>
+                    </button>
+                    <button class="flex items-center text-gray-600 hover:text-blue-500 transition duration-150">
+                        ${commentIcon}
+                        <span>${post.comments}</span>
+                    </button>
+                </div>
+            `;
+            
+            // Important: Use Lucide's function to replace the icon tags with SVGs
+            lucide.createIcons(); 
+            return postElement;
+        }
+
+        function renderFeed() {
+            feedElement.innerHTML = '';
+            posts.forEach(post => {
+                feedElement.appendChild(renderPost(post));
+            });
+        }
+
+        function handleLike(postId) {
+            const postIndex = posts.findIndex(p => p.id === postId);
+            if (postIndex !== -1) {
+                // Check if the user has already liked this mock post (using a simple flag on the object)
+                if (!posts[postIndex].liked) {
+                    posts[postIndex].likes++;
+                    posts[postIndex].liked = true;
+                    document.getElementById(`like-count-${postId}`).textContent = posts[postIndex].likes;
+                    showMessage("Liked!", 'success');
+                } else {
+                    showMessage("You already liked this Stick.", 'error');
+                }
+            }
+        }
+        
+        function postStick() {
+            const content = postInput.value.trim();
+
+            if (content.length === 0) {
+                return showMessage("Your Stick can't be empty!", 'error');
+            }
+            if (content.length > 280) {
+                return showMessage("Stick is too long! Max 280 characters.", 'error');
+            }
+
+            const newId = posts.length > 0 ? Math.max(...posts.map(p => p.id)) + 1 : 1;
+            const newPost = {
+                id: newId,
+                user: "New User",
+                handle: "@New_Poster",
+                avatar: "N",
+                content: content,
+                likes: 0,
+                comments: 0,
+                time: "1s ago"
+            };
+
+            // Add new post to the beginning of the array
+            posts.unshift(newPost);
+            
+            // Clear the input and reset count
+            postInput.value = '';
+            updateCharCount();
+            
+            // Re-render the feed to show the new post at the top
+            renderFeed();
+            showMessage("Stick posted successfully!", 'success');
+        }
+
+        function updateCharCount() {
+            const count = postInput.value.length;
+            charCountElement.textContent = `${count}/280`;
+            charCountElement.className = count > 280 ? 'text-sm text-red-500 font-semibold' : 'text-sm text-gray-500';
+        }
+        
+        // Event Listener Setup
+        postInput.addEventListener('input', updateCharCount);
+
+        // Initial render on load
+        window.onload = function() {
+            renderFeed();
+            updateCharCount();
+        };
+
+    </script>
+
+</body>
+</html>
